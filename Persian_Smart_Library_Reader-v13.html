@@ -1,0 +1,2111 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+  <title>کتابخانه و کتاب‌خوان هوشمند — ذخیره تا ۲۰ کتاب + کارت نقل‌قول + اسکنر نرم</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      /* Light Sage / Mint Green Palette (No dark/black background!) */
+      --bg-main: #e6f0ea;
+      --bg-soft: #f0f6f2;
+      --surface: #ffffff;
+      --surface-tint: #f4f9f6;
+      --surface-hover: #e1ede6;
+      --border: #c3d6ca;
+      --border-strong: #9bb8a6;
+      --text: #1e2d24;
+      --muted: #526a5c;
+      --accent: #3d7a5c;
+      --accent-hover: #2f6148;
+      --accent-soft: #d7eae0;
+      --danger: #c94a4a;
+      --shadow-sm: 0 4px 12px rgba(30, 55, 40, 0.08);
+      --shadow-lg: 0 18px 42px rgba(30, 55, 40, 0.14);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Tahoma, "Vazirmatn", "Segoe UI", sans-serif;
+      background: linear-gradient(160deg, #eaf3ed 0%, #dcebe2 50%, #e8f2ec 100%);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top Toolbar */
+    .toolbar {
+      min-height: 56px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      padding: 8px 14px;
+      gap: 8px;
+      z-index: 100;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-size: 13.5px;
+      font-weight: bold;
+      color: var(--accent-hover);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: 4px;
+    }
+
+    .btn {
+      background: var(--surface-tint);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12.2px;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: bold;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+    .btn-active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-hover);
+      font-weight: bold;
+    }
+
+    .btn-eraser-active {
+      background: #fde8e8;
+      border-color: var(--danger);
+      color: var(--danger);
+      font-weight: bold;
+    }
+
+    /* 5 Vivid, Readable Highlighter Colors */
+    .color-swatches {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #fff;
+      padding: 4px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .swatch {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid rgba(0, 0, 0, 0.15);
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+    .swatch:hover { transform: scale(1.16); }
+    .swatch.selected {
+      border-color: #1e2d24;
+      transform: scale(1.18);
+      box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent);
+    }
+
+    .zoom-badge {
+      min-width: 44px;
+      text-align: center;
+      font-size: 12.2px;
+      font-weight: bold;
+      color: var(--accent-hover);
+    }
+
+    /* Main Stage */
+    .stage {
+      flex: 1;
+      position: relative;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 16px;
+      touch-action: pan-x pan-y;
+    }
+
+    .book-wrapper {
+      transform-origin: center top;
+      transition: transform 0.1s ease-out;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: auto;
+      position: relative;
+    }
+
+    #flipbook {
+      box-shadow: var(--shadow-lg);
+      border-radius: 6px;
+      background: transparent;
+      position: relative;
+    }
+
+    .page {
+      background-color: #fdfcf8;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid rgba(155, 184, 166, 0.35);
+      box-shadow: inset 0 0 20px rgba(30, 55, 40, 0.04);
+    }
+
+    .page::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 14px;
+      background: linear-gradient(to left, rgba(30, 55, 40, 0.09), rgba(30, 55, 40, 0));
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .page canvas.pdf-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      position: relative;
+      z-index: 1;
+      transition: filter 0.2s ease;
+    }
+    /* Soft Scanner Overlay */
+    .scan-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      pointer-events: none;
+      opacity: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(61, 122, 92, 0) 0%,
+        rgba(61, 122, 92, 0.08) 48%,
+        rgba(61, 122, 92, 0.22) 50%,
+        rgba(61, 122, 92, 0.08) 52%,
+        rgba(61, 122, 92, 0) 100%
+      );
+      height: 20%;
+      transform: translateY(-120%);
+    }
+    .scan-overlay.scanning {
+      opacity: 1;
+      animation: scannerSweep 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes scannerSweep {
+      0% { transform: translateY(-120%); opacity: 0.2; }
+      50% { opacity: 0.9; }
+      100% { transform: translateY(580%); opacity: 0; }
+    }
+
+    .scan-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 9;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--accent-hover);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 10.5px;
+      font-weight: bold;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    .page.scanned-doc .scan-badge { opacity: 1; }
+
+    /* Highlight Layer */
+    .highlight-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+      touch-action: none;
+      mix-blend-mode: multiply; /* متن مشکی زیر رنگ، مشکی می‌ماند */
+    }
+    body.mode-highlight .highlight-layer { pointer-events: auto; cursor: crosshair; }
+    body.mode-eraser .highlight-layer { pointer-events: auto; cursor: not-allowed; }
+    body.mode-quote .highlight-layer { pointer-events: auto; cursor: copy; }
+
+    .highlight-rect {
+      position: absolute;
+      border-radius: 2px;
+      opacity: 1;
+      pointer-events: auto;
+      transition: opacity 0.15s, outline 0.15s;
+    }
+    body.mode-eraser .highlight-rect:hover {
+      opacity: 0.4 !important;
+      outline: 2px dashed var(--danger);
+    }
+
+    .highlight-preview {
+      position: absolute;
+      border-radius: 3px;
+      mix-blend-mode: multiply;
+      border: 1px dashed rgba(30, 45, 36, 0.55);
+      pointer-events: none;
+    }
+
+    /* Corner Turn Zone (Bottom-Right Only) */
+    .corner-turn-zone {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 104px;
+      height: 104px;
+      z-index: 25;
+      cursor: pointer;
+      display: none;
+      align-items: flex-end;
+      justify-content: flex-end;
+      background: linear-gradient(135deg, transparent 58%, rgba(61, 122, 92, 0.14) 58%, rgba(61, 122, 92, 0.30) 100%);
+      border-top-left-radius: 90px;
+      border-top: 1px dashed rgba(61, 122, 92, 0.5);
+      border-left: 1px dashed rgba(61, 122, 92, 0.5);
+      transition: background 0.2s;
+      touch-action: none;
+    }
+    .corner-turn-zone:hover {
+      background: linear-gradient(135deg, transparent 50%, rgba(61, 122, 92, 0.24) 50%, rgba(61, 122, 92, 0.44) 100%);
+    }
+    .corner-turn-badge {
+      background: rgba(61, 122, 92, 0.92);
+      color: #fff;
+      border-radius: 8px 0 0 0;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: bold;
+      pointer-events: none;
+    }
+
+    .page-loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #f8fbf9;
+      color: var(--muted);
+      font-size: 13px;
+      gap: 8px;
+      z-index: 5;
+    }
+
+
+    /* Prominent Left & Right Side Page Turn Arrows */
+    .side-nav-btn {
+      position: fixed;
+      top: 52%;
+      transform: translateY(-50%);
+      width: 52px;
+      height: 88px;
+      background: rgba(255, 255, 255, 0.94);
+      color: var(--accent-hover);
+      border: 2px solid var(--border-strong);
+      border-radius: 16px;
+      font-size: 28px;
+      font-weight: bold;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 150;
+      box-shadow: 0 8px 24px rgba(30, 55, 40, 0.16);
+      transition: background 0.15s, transform 0.12s, box-shadow 0.15s;
+      user-select: none;
+    }
+    .side-nav-btn:hover:not(:disabled) {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      transform: translateY(-50%) scale(1.06);
+      box-shadow: 0 12px 28px rgba(30, 55, 40, 0.24);
+    }
+    .side-nav-btn:active:not(:disabled) {
+      transform: translateY(-50%) scale(0.96);
+    }
+    .side-nav-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    #sidePrevBtn { right: 14px; }
+    #sideNextBtn { left: 14px; }
+
+    /* Bottom Navigation & Slider Bar (under the book!) */
+    .bottom-bar {
+      background: rgba(255, 255, 255, 0.96);
+      border-top: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      z-index: 100;
+      flex-shrink: 0;
+      box-shadow: 0 -4px 14px rgba(30, 55, 40, 0.06);
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      max-width: 560px;
+      min-width: 200px;
+    }
+
+    #pageSlider {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 6px;
+    }
+
+    .goto-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .page-input {
+      width: 62px;
+      background: var(--surface-tint);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 5px 6px;
+      text-align: center;
+      font-size: 12.5px;
+      font-family: inherit;
+      font-weight: bold;
+    }
+
+    /* Dropzone / Welcome */
+    .dropzone-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .dropzone-card {
+      max-width: 580px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.96);
+      border: 2px dashed var(--border-strong);
+      border-radius: 20px;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: var(--shadow-lg);
+    }
+    .dropzone-card.dragover { border-color: var(--accent); background: #f2f9f5; }
+    .dropzone-icon { font-size: 46px; margin-bottom: 10px; }
+    .dropzone-title { font-size: 19px; font-weight: bold; margin-bottom: 10px; color: var(--accent-hover); }
+    .dropzone-desc { font-size: 13.5px; color: var(--muted); line-height: 1.9; margin-bottom: 22px; }
+
+    /* Modals (Library & Quote Card Creator) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(30, 45, 36, 0.35);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 14px 18px;
+      background: var(--surface-tint);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-title { font-size: 15.5px; font-weight: bold; color: var(--accent-hover); }
+    .modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+    .modal-footer {
+      padding: 12px 18px;
+      background: var(--surface-tint);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Library Book Cards */
+    .library-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .book-item {
+      background: var(--surface-tint);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .book-item-title { font-size: 13.5px; font-weight: bold; color: var(--text); word-break: break-word; }
+    .book-item-meta { font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+    .book-progress-bar {
+      height: 6px;
+      background: #dce8e0;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .book-progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 99px;
+    }
+    .book-item-actions { display: flex; gap: 6px; margin-top: 2px; }
+
+    /* Quote Card Editor */
+    .form-row { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+    .form-field { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 4px; }
+    .form-field label { font-size: 12px; font-weight: bold; color: var(--muted); }
+    .form-input, .form-textarea {
+      width: 100%;
+      background: var(--surface-tint);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .form-textarea { min-height: 92px; resize: vertical; line-height: 1.7; }
+    .quote-preview-wrap {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #f4f9f6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+    #quoteCanvas { max-width: 100%; height: auto; border-radius: 8px; box-shadow: var(--shadow-sm); }
+
+    .hidden { display: none !important; }
+    #fileInput { display: none; }
+
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 3px solid #d7eae0;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toast {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--accent-hover);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      z-index: 300;
+      box-shadow: var(--shadow-sm);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Toolbar -->
+  <header class="toolbar">
+    <div class="toolbar-group">
+      <div class="brand">🌿 کتابخانه و کتاب‌خوان هوشمند</div>
+      <button class="btn btn-primary" id="openBtn">➕ افزودن کتاب (PDF)</button>
+      <button class="btn" id="libraryBtn">📚 کتابخانه من (<span id="libCount">0</span>/20)</button>
+      <button class="btn" id="saveProgressBtn" disabled>💾 ذخیره وضعیت</button>
+      <input type="file" id="fileInput" accept="application/pdf" />
+    </div>
+
+    <div class="toolbar-group">
+      <button class="btn" id="highlightBtn" disabled>🖍️ هایلایت</button>
+      <!-- 5 Vivid, Readable Pastel/Marker Colors: Lemon Yellow, Peach Orange, Soft Blue, Lush Green, Barbie Pink -->
+      <div class="color-swatches" id="colorSwatches" title="۵ رنگ هایلایتر واضح و زیبا">
+        <div class="swatch selected" data-color="rgba(255, 244, 79, 0.75)" style="background:#fff44f;" title="زرد لیمویی بسیار شفاف"></div>
+        <div class="swatch" data-color="rgba(255, 179, 138, 0.75)" style="background:#ffb38a;" title="نارنجی گلبهی بسیار شفاف"></div>
+        <div class="swatch" data-color="rgba(135, 206, 250, 0.75)" style="background:#87cefa;" title="آبی ملیح بسیار شفاف"></div>
+        <div class="swatch" data-color="rgba(119, 221, 148, 0.75)" style="background:#77dd94;" title="سبز خوش‌رنگ بسیار شفاف"></div>
+        <div class="swatch" data-color="rgba(255, 105, 180, 0.75)" style="background:#ff69b4;" title="صورتی باربی بسیار شفاف"></div>
+      </div>
+      <button class="btn" id="eraserBtn" disabled>🧽 پاک‌کن</button>
+      <button class="btn" id="clearPageBtn" disabled>پاک‌کردن صفحه</button>
+      <button class="btn" id="myHighlightsBtn" title="مشاهده همه هایلایت‌های کتاب زیر هم" disabled>📑 هایلایت‌های من</button>
+      <button class="btn" id="quoteBtn" title="تبدیل متن هایلایت‌شده به عکس نقل‌قول با اسم کتاب و نویسنده" disabled>📸 کارت نقل‌قول</button>
+    </div>
+
+    <div class="toolbar-group">
+      <button class="btn btn-active" id="enhanceBtn">✨ اسکنر: مجیک</button>
+      <button class="btn" id="zoomOutBtn" disabled>−</button>
+      <span class="zoom-badge" id="zoomLabel">100%</span>
+      <button class="btn" id="zoomInBtn" disabled>+</button>
+      <button class="btn" id="resetZoomBtn" disabled>۱۰۰٪</button>
+      <button class="btn" id="directionBtn">RTL</button>
+      <button class="btn" id="fullscreenBtn">⛶</button>
+    </div>
+  </header>
+
+  <!-- Main Stage -->
+  <main class="stage" id="stage">
+    <div class="dropzone-overlay" id="dropzoneOverlay">
+      <div class="dropzone-card" id="dropzoneCard">
+        <div class="dropzone-icon">📖</div>
+        <div class="dropzone-title">کتاب PDF خود را اضافه کنید یا از کتابخانه باز کنید</div>
+        <div class="dropzone-desc">
+          • می‌توانید تا <b>۲۰ کتاب</b> را در کتابخانه ذخیره کنید؛ هر کتاب دقیقاً روی <b>آخرین صفحه‌ای که خوانده‌اید</b> همراه با هایلایت‌ها باز می‌شود.<br />
+          • با <b>دو انگشت (Pinch-to-Zoom)</b> روی صفحه زوم کنید بدون افت کیفیت.<br />
+          • با <b>📸 کارت نقل‌قول</b> می‌توانید هر متن هایلایت‌شده را به یک عکس باکیفیت با نام کتاب و نویسنده تبدیل و ذخیره کنید.
+        </div>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <button class="btn btn-primary" id="dropzoneBtn">➕ انتخاب فایل PDF</button>
+          <button class="btn" id="dropzoneLibBtn">📚 باز کردن کتابخانه من</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="book-wrapper" id="bookWrapper">
+      <div id="flipbook"></div>
+      <div class="corner-turn-zone" id="cornerTurnZone" title="برای ورق زدن اینجا کلیک کنید">
+        <div class="corner-turn-badge">ورق ↩</div>
+      </div>
+    </div>
+
+    <!-- Side Page Turn Arrows -->
+    <button class="side-nav-btn" id="sidePrevBtn" title="صفحه قبل (کلید راست)">›</button>
+    <button class="side-nav-btn" id="sideNextBtn" title="صفحه بعد (کلید چپ)">‹</button>
+  </main>
+
+  <!-- Bottom Page Navigation & Slider Bar -->
+  <footer class="bottom-bar" id="bottomBar">
+    <button class="btn" id="prevBtn" disabled>› صفحه قبل</button>
+    <div class="slider-wrap">
+      <span style="font-size:12px; color:var(--muted);">۱</span>
+      <input type="range" id="pageSlider" min="1" max="1" value="1" disabled />
+      <span id="sliderMaxLabel" style="font-size:12px; color:var(--muted);">۱</span>
+    </div>
+    <div class="goto-wrap">
+      <span>برو به صفحه:</span>
+      <input type="number" id="pageInput" class="page-input" min="1" value="1" disabled />
+      <button class="btn btn-primary" id="gotoBtn" disabled>برو</button>
+    </div>
+    <button class="btn" id="nextBtn" disabled>صفحه بعد ‹</button>
+  </footer>
+
+  <!-- Library Modal -->
+  <div class="modal-backdrop" id="libraryModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">📚 کتابخانه من (ذخیره تا ۲۰ کتاب)</div>
+        <button class="btn" id="closeLibBtn">بستن ✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="libraryList" class="library-grid"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="libAddBookBtn">➕ افزودن کتاب جدید (PDF)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- My Highlights Modal -->
+  <div class="modal-backdrop" id="highlightsModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">📑 هایلایت‌های من (همه به ترتیب صفحه، زیر هم)</div>
+        <button class="btn" id="closeHighlightsBtn">بستن ✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="highlightsList" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
+      <div class="modal-footer">
+        <span id="highlightsTotalLabel" style="font-size:12px; color:var(--muted); margin-left:auto;"></span>
+        <button class="btn" id="closeHighlightsBtn2">بستن</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quote Card Creator Modal -->
+  <div class="modal-backdrop" id="quoteModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">📸 ساخت کارت عکس نقل‌قول باکیفیت</div>
+        <button class="btn" id="closeQuoteBtn">بستن ✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-field">
+            <label>نام کتاب</label>
+            <input type="text" id="quoteBookTitle" class="form-input" placeholder="مثلاً: چگونه کمال‌گرا نباشیم؟" />
+          </div>
+          <div class="form-field">
+            <label>نام نویسنده</label>
+            <input type="text" id="quoteAuthor" class="form-input" placeholder="مثلاً: استفان گایز" />
+          </div>
+        </div>
+        <div class="form-field">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label>متن انتخاب‌شده (پشتیبانی کامل تا ۵۰۰ کلمه — قابل ویرایش)</label>
+            <span id="quoteWordCount" style="font-size:11.5px; color:var(--accent-hover); font-weight:bold;">0 / 500 کلمه</span>
+          </div>
+          <textarea id="quoteText" class="form-textarea" style="min-height:130px;" placeholder="وقتی دکمه نقل‌قول روشن باشد، با کشیدن روی متن کتاب، متن کامل این بخش به‌صورت خودکار اینجا تایپ می‌شود (یا می‌توانید دستی تایپ/پیست کنید)..."></textarea>
+        </div>
+        <div class="quote-preview-wrap">
+          <canvas id="quoteCanvas" width="1080" height="720"></canvas>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="refreshQuoteBtn">🔄 به‌روزرسانی پیش‌نمایش</button>
+        <button class="btn btn-primary" id="downloadQuoteBtn">⬇️ ذخیره عکس باکیفیت (PNG)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    if (typeof pdfjsLib === "undefined") {
+      document.body.insertAdjacentHTML("afterbegin", '<div style="padding:16px;background:#fff3cd;text-align:center;direction:rtl">موتور نمایش PDF بارگذاری نشد. اینترنت را وصل کنید و <button onclick="location.reload()">دوباره تلاش کنید</button></div>');
+    }
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    const MAX_BOOKS = 20;
+    const DB_NAME = "SmartFlipbookLibraryDB";
+    const DB_STORE = "books";
+
+    // IndexedDB helpers to persistently store up to 20 full PDF files
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(DB_STORE)) {
+            db.createObjectStore(DB_STORE, { keyPath: "id" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbGetAllBooks() {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, "readonly");
+        const req = tx.objectStore(DB_STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbSaveBook(record) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        const req = tx.objectStore(DB_STORE).put(record);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbGetBook(id) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, "readonly");
+        const req = tx.objectStore(DB_STORE).get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbDeleteBook(id) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        const req = tx.objectStore(DB_STORE).delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    // Elements
+    const fileInput = document.getElementById("fileInput");
+    const openBtn = document.getElementById("openBtn");
+    const libraryBtn = document.getElementById("libraryBtn");
+    const libCountEl = document.getElementById("libCount");
+    const saveProgressBtn = document.getElementById("saveProgressBtn");
+    const dropzoneBtn = document.getElementById("dropzoneBtn");
+    const dropzoneLibBtn = document.getElementById("dropzoneLibBtn");
+    const dropzoneOverlay = document.getElementById("dropzoneOverlay");
+    const dropzoneCard = document.getElementById("dropzoneCard");
+    const flipbookEl = document.getElementById("flipbook");
+    const bookWrapper = document.getElementById("bookWrapper");
+    const cornerTurnZone = document.getElementById("cornerTurnZone");
+    const stage = document.getElementById("stage");
+
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const sidePrevBtn = document.getElementById("sidePrevBtn");
+    const sideNextBtn = document.getElementById("sideNextBtn");
+    const pageSlider = document.getElementById("pageSlider");
+    const sliderMaxLabel = document.getElementById("sliderMaxLabel");
+    const pageInput = document.getElementById("pageInput");
+    const gotoBtn = document.getElementById("gotoBtn");
+
+    const highlightBtn = document.getElementById("highlightBtn");
+    const eraserBtn = document.getElementById("eraserBtn");
+    const clearPageBtn = document.getElementById("clearPageBtn");
+    const myHighlightsBtn = document.getElementById("myHighlightsBtn");
+    const quoteBtn = document.getElementById("quoteBtn");
+    const enhanceBtn = document.getElementById("enhanceBtn");
+    const swatches = document.querySelectorAll(".swatch");
+
+    const zoomOutBtn = document.getElementById("zoomOutBtn");
+    const zoomInBtn = document.getElementById("zoomInBtn");
+    const resetZoomBtn = document.getElementById("resetZoomBtn");
+    const zoomLabel = document.getElementById("zoomLabel");
+    const directionBtn = document.getElementById("directionBtn");
+    const fullscreenBtn = document.getElementById("fullscreenBtn");
+
+    const libraryModal = document.getElementById("libraryModal");
+    const closeLibBtn = document.getElementById("closeLibBtn");
+    const libAddBookBtn = document.getElementById("libAddBookBtn");
+    const libraryList = document.getElementById("libraryList");
+
+    const quoteModal = document.getElementById("quoteModal");
+    const closeQuoteBtn = document.getElementById("closeQuoteBtn");
+    const quoteBookTitle = document.getElementById("quoteBookTitle");
+    const quoteAuthor = document.getElementById("quoteAuthor");
+    const quoteText = document.getElementById("quoteText");
+    const quoteCanvas = document.getElementById("quoteCanvas");
+    const refreshQuoteBtn = document.getElementById("refreshQuoteBtn");
+    const downloadQuoteBtn = document.getElementById("downloadQuoteBtn");
+    const toastEl = document.getElementById("toast");
+
+    let pdfDoc = null;
+    let pageFlip = null;
+    let totalPages = 0;
+    let currentBookId = "";
+    let currentBookName = "";
+    let currentPageNum = 1;
+    let isRTL = true;
+    let currentZoom = 1;
+    let enhanceText = true;
+    let scanMode = "magic"; // "magic" | "bw" | "color" | "off"
+    const HL_HEIGHT = 2.8; // ضخامت ثابت هایلایت (درصد ارتفاع صفحه)
+    let pageElements = [];
+    let renderedScaleMap = new Map();
+    let basePageWidth = 520;
+    let basePageHeight = 720;
+    let renderQueueRunning = false;
+    let pendingPages = new Set();
+
+    let interactionMode = "flip"; // 'flip' | 'highlight' | 'eraser' | 'quote'
+    let selectedColor = "rgba(255, 244, 79, 0.75)";
+    let highlightsData = {};
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      setTimeout(() => toastEl.classList.remove("show"), 2600);
+    }
+
+    async function refreshLibraryCount() {
+      const books = await dbGetAllBooks();
+      libCountEl.textContent = String(books.length);
+      return books;
+    }
+
+    function setControlsEnabled(enabled) {
+      [prevBtn, nextBtn, pageSlider, pageInput, gotoBtn, zoomOutBtn, zoomInBtn,
+       resetZoomBtn, highlightBtn, eraserBtn, clearPageBtn, myHighlightsBtn, quoteBtn, saveProgressBtn]
+        .forEach((el) => { el.disabled = !enabled; });
+      cornerTurnZone.style.display = enabled ? "flex" : "none";
+      sidePrevBtn.style.display = enabled ? "flex" : "none";
+      sideNextBtn.style.display = enabled ? "flex" : "none";
+      sidePrevBtn.disabled = !enabled;
+      sideNextBtn.disabled = !enabled;
+    }
+
+    function setMode(mode) {
+      interactionMode = mode;
+      document.body.classList.remove("mode-highlight", "mode-eraser", "mode-quote");
+      highlightBtn.classList.remove("btn-active");
+      eraserBtn.classList.remove("btn-eraser-active");
+      quoteBtn.classList.remove("btn-active");
+
+      if (mode === "highlight") {
+        document.body.classList.add("mode-highlight");
+        highlightBtn.classList.add("btn-active");
+      } else if (mode === "eraser") {
+        document.body.classList.add("mode-eraser");
+        eraserBtn.classList.add("btn-eraser-active");
+      } else if (mode === "quote") {
+        document.body.classList.add("mode-quote");
+        quoteBtn.classList.add("btn-active");
+      }
+    }
+
+    highlightBtn.addEventListener("click", () => setMode(interactionMode === "highlight" ? "flip" : "highlight"));
+    eraserBtn.addEventListener("click", () => setMode(interactionMode === "eraser" ? "flip" : "eraser"));
+    quoteBtn.addEventListener("click", () => {
+      if (interactionMode === "quote") {
+        setMode("flip");
+        showToast("حالت انتخاب متن برای نقل‌قول خاموش شد.");
+      } else {
+        setMode("quote");
+        showToast("حالت نقل‌قول روشن شد: روی متن موردنظر در صفحه بکشید تا خودکار تایپ و تبدیل به کارت شود.");
+      }
+    });
+
+    swatches.forEach((sw) => {
+      sw.addEventListener("click", () => {
+        swatches.forEach((s) => s.classList.remove("selected"));
+        sw.classList.add("selected");
+        selectedColor = sw.dataset.color;
+        if (interactionMode !== "highlight" && pdfDoc) setMode("highlight");
+      });
+    });
+
+    enhanceBtn.addEventListener("click", () => {
+      scanMode = { magic: "bw", bw: "color", color: "off", off: "magic" }[scanMode];
+      enhanceText = scanMode !== "off";
+      enhanceBtn.textContent = { magic: "✨ اسکنر: مجیک", bw: "🖨️ اسکنر: سیاه‌وسفید", color: "🖨️ اسکنر: رنگی", off: "🖨️ اسکنر: خاموش" }[scanMode];
+      enhanceBtn.classList.toggle("btn-active", enhanceText);
+      renderedScaleMap.clear();
+      if (pageFlip) {
+        if (enhanceText) triggerScanAnimation(currentPageNum);
+        else pageElements[currentPageNum - 1]?.classList.remove("scanned-doc");
+        scheduleVisibleRender(currentPageNum);
+      }
+    });
+
+    function openFileDialog() { fileInput.click(); }
+    openBtn.addEventListener("click", openFileDialog);
+    dropzoneBtn.addEventListener("click", openFileDialog);
+    libAddBookBtn.addEventListener("click", () => { libraryModal.classList.remove("open"); openFileDialog(); });
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleNewPdfFile(file);
+      e.target.value = "";
+    });
+
+    ["dragenter", "dragover"].forEach((evt) => {
+      stage.addEventListener(evt, (e) => { e.preventDefault(); dropzoneCard.classList.add("dragover"); });
+    });
+    ["dragleave", "drop"].forEach((evt) => {
+      stage.addEventListener(evt, (e) => { e.preventDefault(); dropzoneCard.classList.remove("dragover"); });
+    });
+    stage.addEventListener("drop", (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (file && file.type === "application/pdf") handleNewPdfFile(file);
+    });
+
+    async function handleNewPdfFile(file) {
+      const books = await dbGetAllBooks();
+      const id = `${file.name}_${file.size}`;
+      const existing = books.find((b) => b.id === id);
+
+      if (!existing && books.length >= MAX_BOOKS) {
+        showToast(`حداکثر ${MAX_BOOKS} کتاب در کتابخانه جا می‌شود. لطفاً یکی را حذف کنید.`);
+        openLibraryModal();
+        return;
+      }
+
+      const arrayBuffer = await file.arrayBuffer();
+      const record = existing || {
+        id,
+        name: file.name.replace(/\.pdf$/i, ""),
+        size: file.size,
+        data: arrayBuffer,
+        lastPage: 1,
+        totalPages: 0,
+        highlights: {},
+        updatedAt: Date.now(),
+      };
+      if (!existing) {
+        await dbSaveBook(record);
+      }
+      await loadBookFromRecord(record);
+      await refreshLibraryCount();
+      showToast(`کتاب «${record.name}» بارگذاری و ذخیره شد.`);
+    }
+
+    async function saveCurrentProgress(showNotification = false) {
+      if (!currentBookId) return;
+      const existing = await dbGetBook(currentBookId);
+      if (!existing) return;
+      existing.lastPage = currentPageNum;
+      existing.totalPages = totalPages;
+      existing.highlights = highlightsData;
+      existing.updatedAt = Date.now();
+      await dbSaveBook(existing);
+      if (showNotification) {
+        showToast(`صفحه ${currentPageNum} و هایلایت‌ها ذخیره شدند.`);
+      }
+    }
+
+    saveProgressBtn.addEventListener("click", () => saveCurrentProgress(true));
+
+    async function loadBookFromRecord(record) {
+      try {
+        currentBookId = record.id;
+        currentBookName = record.name;
+        highlightsData = record.highlights || {};
+        currentPageNum = record.lastPage || 1;
+
+        pdfDoc = await pdfjsLib.getDocument({ data: record.data.slice(0) }).promise;
+        totalPages = pdfDoc.numPages;
+
+        const firstPage = await pdfDoc.getPage(1);
+        const vp = firstPage.getViewport({ scale: 1 });
+        const aspect = vp.width / vp.height;
+
+        const maxStageHeight = Math.max(400, stage.clientHeight - 36);
+        basePageHeight = Math.min(780, maxStageHeight);
+        basePageWidth = Math.round(basePageHeight * aspect);
+
+        const maxStageWidth = Math.max(290, stage.clientWidth - 48);
+        if (basePageWidth > maxStageWidth) {
+          basePageWidth = maxStageWidth;
+          basePageHeight = Math.round(basePageWidth / aspect);
+        }
+
+        pageSlider.max = totalPages;
+        pageSlider.value = currentPageNum;
+        sliderMaxLabel.textContent = String(totalPages);
+        pageInput.max = totalPages;
+        pageInput.value = currentPageNum;
+
+        dropzoneOverlay.classList.add("hidden");
+        setControlsEnabled(true);
+        setMode("flip");
+
+        buildFlipbook(currentPageNum);
+      } catch (err) {
+        console.error(err);
+        showToast("خطا در باز کردن فایل PDF.");
+      }
+    }
+
+    // ورق‌زدن ساده و مطمئن، بدون وابستگی به کتابخانه‌ی بیرونی
+    function createPager(onFlip) {
+      let index = 0;
+      const show = (n, animate) => {
+        const target = Math.max(0, Math.min(pageElements.length - 1, n));
+        const forward = target > index;
+        if (pageElements[index]) pageElements[index].style.display = "none";
+        index = target;
+        const page = pageElements[index];
+        page.style.display = "";
+        if (animate) {
+          const fromLeft = forward === isRTL;
+          page.animate?.([{ transform: `translateX(${fromLeft ? -30 : 30}px)`, opacity: 0.3 }, { transform: "none", opacity: 1 }], 220);
+        }
+      };
+      const flip = (n) => {
+        if (n < 0 || n >= pageElements.length || n === index) return;
+        show(n, true);
+        onFlip(index);
+      };
+      return {
+        turnToPage: (n) => show(n, false),
+        flip,
+        flipNext: () => flip(index + 1),
+        flipPrev: () => flip(index - 1),
+        destroy: () => {},
+      };
+    }
+
+    function buildFlipbook(startPage = 1) {
+      if (pageFlip) { pageFlip.destroy(); pageFlip = null; }
+      flipbookEl.innerHTML = "";
+      pageElements = [];
+      renderedScaleMap.clear();
+      pendingPages.clear();
+
+      for (let i = 1; i <= totalPages; i++) {
+        const pageDiv = document.createElement("div");
+        pageDiv.className = "page";
+        pageDiv.dataset.pageNumber = String(i);
+
+        const loading = document.createElement("div");
+        loading.className = "page-loading";
+        loading.innerHTML = `<div class="spinner"></div><span>صفحه ${i}</span>`;
+        pageDiv.appendChild(loading);
+
+        const scanOverlay = document.createElement("div");
+        scanOverlay.className = "scan-overlay";
+        pageDiv.appendChild(scanOverlay);
+
+        const scanBadge = document.createElement("div");
+        scanBadge.className = "scan-badge";
+        scanBadge.textContent = "🖨️ اسکن نرم";
+        pageDiv.appendChild(scanBadge);
+
+        const highlightLayer = document.createElement("div");
+        highlightLayer.className = "highlight-layer";
+        highlightLayer.dataset.pageNumber = String(i);
+        attachHighlightHandlers(highlightLayer, i);
+        pageDiv.appendChild(highlightLayer);
+
+        flipbookEl.appendChild(pageDiv);
+        pageElements.push(pageDiv);
+        renderHighlightsForPage(i);
+      }
+
+      flipbookEl.style.width = `${basePageWidth}px`;
+      flipbookEl.style.height = `${basePageHeight}px`;
+      pageElements.forEach((div) => {
+        div.style.width = "100%";
+        div.style.height = "100%";
+        div.style.display = "none";
+      });
+      pageFlip = createPager((index) => {
+        currentPageNum = index + 1;
+        pageInput.value = currentPageNum;
+        pageSlider.value = currentPageNum;
+        scheduleVisibleRender(currentPageNum);
+        saveCurrentProgress(false);
+      });
+
+      const targetIdx = Math.max(0, Math.min(totalPages - 1, startPage - 1));
+      pageFlip.turnToPage(targetIdx);
+      currentPageNum = targetIdx + 1;
+      pageInput.value = currentPageNum;
+      pageSlider.value = currentPageNum;
+      scheduleVisibleRender(currentPageNum);
+    }
+
+    // Corner Turn Zone
+    cornerTurnZone.addEventListener("click", (e) => {
+      e.stopPropagation();
+      flipNext();
+    });
+
+    // Bottom Navigation & Slider
+    function goToPage(num) {
+      if (!pageFlip) return;
+      const target = Math.max(1, Math.min(totalPages, parseInt(num, 10) || 1));
+      pageFlip.flip(target - 1);
+    }
+
+    pageSlider.addEventListener("input", (e) => {
+      pageInput.value = e.target.value;
+    });
+    pageSlider.addEventListener("change", (e) => {
+      goToPage(e.target.value);
+    });
+    gotoBtn.addEventListener("click", () => goToPage(pageInput.value));
+    pageInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") goToPage(pageInput.value);
+    });
+
+    function flipPrev() {
+      if (!pageFlip) return;
+      pageFlip.flipPrev();
+    }
+    function flipNext() {
+      if (!pageFlip) return;
+      pageFlip.flipNext();
+    }
+    prevBtn.addEventListener("click", flipPrev);
+    nextBtn.addEventListener("click", flipNext);
+    sidePrevBtn.addEventListener("click", (e) => { e.stopPropagation(); flipPrev(); });
+    sideNextBtn.addEventListener("click", (e) => { e.stopPropagation(); flipNext(); });
+
+    // Highlight Drawing (Fixed single-line thickness + 5 vivid readable colors)
+    // تشخیص خطوط متن از روی تصویر صفحه (روی PDF اسکن‌شده هم کار می‌کند)
+    function findTextLines(data, w, h) {
+      const ink = (x, y) => {
+        const i = (y * w + x) * 4;
+        return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2] < 140;
+      };
+      let runs = [], start = -1;
+      for (let y = 0; y <= h; y++) {
+        let count = 0;
+        if (y < h) for (let x = 0; x < w; x++) if (ink(x, y)) count++;
+        if (count > 1) { if (start < 0) start = y; }
+        else if (start >= 0) { runs.push({ top: start, bottom: y }); start = -1; }
+      }
+      if (!runs.length) return [];
+      const sizes = runs.map((r) => r.bottom - r.top).filter((v) => v > h * 0.008).sort((a, b) => a - b);
+      const med = sizes[Math.floor(sizes.length / 2)] || h * 0.02;
+
+      // نقطه‌ها و سرکش‌های جداافتاده به خط نزدیک‌شان وصل می‌شوند
+      for (let i = 0; i < runs.length; i++) {
+        const r = runs[i];
+        if (r.bottom - r.top >= med * 0.5) continue;
+        const prev = runs[i - 1], next = runs[i + 1];
+        const up = prev ? r.top - prev.bottom : Infinity;
+        const down = next ? next.top - r.bottom : Infinity;
+        if (Math.min(up, down) > med * 0.5) continue;
+        if (up <= down) prev.bottom = r.bottom;
+        else next.top = r.top;
+        runs.splice(i--, 1);
+      }
+
+      return runs.filter((r) => r.bottom - r.top >= med * 0.5).map((r) => {
+        let min = w, max = 0;
+        for (let y = r.top; y < r.bottom; y++) {
+          for (let x = 0; x < w; x++) if (ink(x, y)) { if (x < min) min = x; if (x > max) max = x; }
+        }
+        return {
+          center: ((r.top + r.bottom) / 2 / h) * 100,
+          height: (Math.min(r.bottom - r.top, med * 1.25) / h) * 100,
+          left: (min / w) * 100,
+          right: ((max + 1) / w) * 100,
+        };
+      });
+    }
+
+    function getPageLines(pageNum) {
+      const page = pageElements[pageNum - 1];
+      const src = page?.querySelector("canvas.pdf-canvas");
+      if (!src || !src.width || !page.clientWidth) return [];
+      // بوم کوچک با همان چیدمان صفحه (object-fit: contain)
+      const c = document.createElement("canvas");
+      c.width = 900;
+      c.height = Math.round((900 * page.clientHeight) / page.clientWidth);
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, c.width, c.height);
+      const k = Math.min(c.width / src.width, c.height / src.height);
+      ctx.drawImage(src, (c.width - src.width * k) / 2, (c.height - src.height * k) / 2, src.width * k, src.height * k);
+      return findTextLines(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+    }
+
+    // فقط خود متن: خط اول از نقطه‌ی شروع، خط‌های میانی کامل، خط آخر تا نقطه‌ی پایان
+    function selectionRects(lines, a, b, rtl) {
+      if (!lines.length) {
+        return [{ x: Math.min(a.x, b.x), y: a.y - HL_HEIGHT / 2, w: Math.abs(b.x - a.x), h: HL_HEIGHT }];
+      }
+      const nearest = (y) => lines.reduce((best, l, i) => Math.abs(l.center - y) < Math.abs(lines[best].center - y) ? i : best, 0);
+      let i = nearest(a.y), j = nearest(b.y);
+      if (i > j) { [i, j] = [j, i]; [a, b] = [b, a]; }
+      const heights = lines.map((l) => l.height).sort((p, q) => p - q);
+      const height = heights[Math.floor(heights.length / 2)];
+      const rects = [];
+      for (let k = i; k <= j; k++) {
+        const l = lines[k];
+        let from = l.left, to = l.right;
+        if (i === j) { from = Math.min(a.x, b.x); to = Math.max(a.x, b.x); }
+        else if (k === i) { if (rtl) to = a.x; else from = a.x; }
+        else if (k === j) { if (rtl) from = b.x; else to = b.x; }
+        from = Math.max(from, l.left);
+        to = Math.min(to, l.right);
+        if (to - from > 0.5) rects.push({ x: from, y: l.center - height / 2, w: to - from, h: height });
+      }
+      return rects;
+    }
+
+    function attachHighlightHandlers(layer, pageNum) {
+      let lines = [], rects = [];
+      let startX = 0, startY = 0;
+      let previewEl = null;
+      let isDrawing = false;
+
+      function getRelativeCoords(e) {
+        const rect = layer.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100)),
+          y: Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100)),
+        };
+      }
+
+      function onStart(e) {
+        if (e.touches && e.touches.length > 1) return;
+        if (interactionMode !== "highlight" && interactionMode !== "quote") return;
+        e.stopPropagation();
+        e.preventDefault();
+        isDrawing = true;
+        const pos = getRelativeCoords(e);
+        startX = pos.x;
+        startY = pos.y;
+
+        previewEl = document.createElement("div");
+        previewEl.className = "highlight-preview";
+        previewEl.style.backgroundColor = interactionMode === "quote" ? "rgba(61, 122, 92, 0.22)" : selectedColor;
+        previewEl.style.border = interactionMode === "quote" ? "2px dashed #2f6148" : "1px dashed rgba(30, 45, 36, 0.55)";
+        previewEl.style.left = `${startX}%`;
+        previewEl.style.top = `${startY}%`;
+        previewEl.style.width = "0%";
+        previewEl.style.height = `${HL_HEIGHT}%`;
+        rects = [];
+        if (interactionMode === "highlight") lines = getPageLines(pageNum);
+        if (interactionMode === "highlight") previewEl.style.display = "none";
+        layer.appendChild(previewEl);
+      }
+
+      function onMove(e) {
+        if (!isDrawing || !previewEl) return;
+        if (e.touches && e.touches.length > 1) {
+          isDrawing = false;
+          previewEl.remove();
+          previewEl = null;
+          layer.querySelectorAll(".live-hl").forEach((el) => el.remove());
+          return;
+        }
+        e.stopPropagation();
+        e.preventDefault();
+        const pos = getRelativeCoords(e);
+        if (interactionMode === "quote") {
+          previewEl.style.left = `${Math.min(startX, pos.x)}%`;
+          previewEl.style.top = `${Math.min(startY, pos.y)}%`;
+          previewEl.style.width = `${Math.max(1.5, Math.abs(pos.x - startX))}%`;
+          previewEl.style.height = `${Math.max(1.5, Math.abs(pos.y - startY))}%`;
+        } else {
+          rects = selectionRects(lines, { x: startX, y: startY }, pos, isRTL);
+          layer.querySelectorAll(".live-hl").forEach((el) => el.remove());
+          rects.forEach((r) => {
+            const div = document.createElement("div");
+            div.className = "highlight-preview live-hl";
+            div.style.cssText = `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;border:none;background:${selectedColor}`;
+            layer.appendChild(div);
+          });
+        }
+      }
+
+      function onEnd(e) {
+        if (!isDrawing || !previewEl) return;
+        e.stopPropagation();
+        isDrawing = false;
+        const left = parseFloat(previewEl.style.left);
+        const top = parseFloat(previewEl.style.top);
+        const width = parseFloat(previewEl.style.width);
+        const height = parseFloat(previewEl.style.height);
+        previewEl.remove();
+        previewEl = null;
+
+        if (interactionMode === "quote") {
+          if (width > 2 && height > 1.5) {
+            extractTextFromRect(pageNum, left, top, width, height);
+          }
+        } else {
+          layer.querySelectorAll(".live-hl").forEach((el) => el.remove());
+          if (!rects.length) return;
+          if (!highlightsData[pageNum]) highlightsData[pageNum] = [];
+          const groupId = `grp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          rects.forEach((r, n) => highlightsData[pageNum].push({ id: `${groupId}_${n}`, groupId, ...r, color: selectedColor }));
+          rects = [];
+          renderHighlightsForPage(pageNum);
+          saveCurrentProgress(false);
+        }
+      }
+
+      layer.addEventListener("mousedown", onStart);
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onEnd);
+      layer.addEventListener("touchstart", onStart, { passive: false });
+      window.addEventListener("touchmove", onMove, { passive: false });
+      window.addEventListener("touchend", onEnd);
+    }
+
+    function renderHighlightsForPage(pageNum) {
+      const pageDiv = pageElements[pageNum - 1];
+      if (!pageDiv) return;
+      const layer = pageDiv.querySelector(".highlight-layer");
+      if (!layer) return;
+
+      layer.innerHTML = "";
+      (highlightsData[pageNum] || []).forEach((item) => {
+        const div = document.createElement("div");
+        div.className = "highlight-rect";
+        div.style.left = `${item.x}%`;
+        div.style.top = `${item.y}%`;
+        div.style.width = `${item.w}%`;
+        div.style.height = `${item.h}%`;
+        div.style.backgroundColor = item.color.replace(/[\d.]+\)$/, "0.75)"); // هایلایت‌های قبلی هم پررنگ می‌شوند
+        div.addEventListener("click", (e) => {
+          if (interactionMode === "eraser") {
+            e.stopPropagation();
+            highlightsData[pageNum] = (highlightsData[pageNum] || []).filter((h) => item.groupId ? h.groupId !== item.groupId : h.id !== item.id);
+            renderHighlightsForPage(pageNum);
+            saveCurrentProgress(false);
+          }
+        });
+        layer.appendChild(div);
+      });
+    }
+
+    clearPageBtn.addEventListener("click", () => {
+      if (!pageFlip) return;
+      if (highlightsData[currentPageNum]?.length) {
+        delete highlightsData[currentPageNum];
+        renderHighlightsForPage(currentPageNum);
+        saveCurrentProgress(false);
+        showToast(`هایلایت‌های صفحه ${currentPageNum} پاک شدند.`);
+      }
+    });
+
+    // High-DPI Rendering + Soft Eye-Friendly Scanner Pipeline (Warm Neutral Cream Paper, Zero Halos)
+    const MAX_CANVAS_PIXELS = 10000000; // حد امن برای مرورگر موبایل
+
+    function getRenderFactor() {
+      // هر پیکسل canvas تقریباً معادل یک پیکسل واقعی صفحه‌نمایش
+      const base = Math.max(2, (window.devicePixelRatio || 1) * currentZoom);
+      return scanMode === "off" ? base : base * 1.35; // سوپرسمپلینگ برای لبه‌های نرم
+    }
+
+    function scheduleVisibleRender(centerPage) {
+      pendingPages.clear();
+      [centerPage, centerPage + 1, centerPage - 1, centerPage + 2].forEach((p) => {
+        if (p >= 1 && p <= totalPages) pendingPages.add(p);
+      });
+      releaseFarPages(centerPage);
+      processRenderQueue();
+    }
+
+    function releaseFarPages(centerPage) {
+      pageElements.forEach((div, i) => {
+        if (Math.abs(i + 1 - centerPage) <= 3) return;
+        const canvas = div.querySelector("canvas.pdf-canvas");
+        if (!canvas) return;
+        canvas.width = canvas.height = 0;
+        canvas.remove();
+        renderedScaleMap.delete(i + 1);
+      });
+    }
+
+    async function processRenderQueue() {
+      if (renderQueueRunning || !pdfDoc) return;
+      renderQueueRunning = true;
+      try {
+        while (pendingPages.size > 0) {
+          const nextPage = pendingPages.values().next().value;
+          pendingPages.delete(nextPage);
+          await renderPdfPage(nextPage);
+        }
+      } finally {
+        renderQueueRunning = false;
+      }
+    }
+
+    function triggerScanAnimation(pageNum) {
+      const pageDiv = pageElements[pageNum - 1];
+      if (!pageDiv) return;
+      const overlay = pageDiv.querySelector(".scan-overlay");
+      if (!overlay) return;
+      overlay.classList.remove("scanning");
+      void overlay.offsetWidth;
+      overlay.classList.add("scanning");
+      if (enhanceText) pageDiv.classList.add("scanned-doc");
+      else pageDiv.classList.remove("scanned-doc");
+    }
+
+    // پاک‌سازی تطبیقی: رنگ کاغذ هر ناحیه جداگانه تخمین زده می‌شود
+    // (سایه، زردی و خاکستری بودن کاغذ)، سپس متن تیره و لبه‌ها تیز می‌شوند.
+    function applyAdaptiveEnhancement(ctx, width, height) {
+      const imgData = ctx.getImageData(0, 0, width, height);
+      if (scanMode === "magic") scanMagic(imgData.data, width, height);
+      else if (scanMode === "bw") scanBlackWhite(imgData.data, width, height);
+      else enhancePixels(imgData.data, width, height);
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function enhancePixels(data, width, height) {
+      const n = width * height;
+      const lum = new Uint8ClampedArray(n);
+      for (let p = 0, i = 0; p < n; p++, i += 4) {
+        lum[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      }
+
+      // ۱) رنگ کاغذ در هر بلوک = صدک ۸۵ روشنایی
+      const block = Math.max(16, Math.round(width / 40));
+      const cols = Math.ceil(width / block);
+      const rows = Math.ceil(height / block);
+      const grid = new Float32Array(cols * rows);
+      const hist = new Uint32Array(256);
+      for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+          hist.fill(0);
+          let count = 0;
+          for (let y = gy * block; y < Math.min(height, (gy + 1) * block); y += 2) {
+            for (let x = gx * block; x < Math.min(width, (gx + 1) * block); x += 2) {
+              hist[lum[y * width + x]]++;
+              count++;
+            }
+          }
+          let acc = 0, v = 255;
+          while (v > 0 && (acc += hist[v]) < count * 0.15) v--;
+          grid[gy * cols + gx] = v;
+        }
+      }
+      // تصاویر و کادرهای تیره‌ی بزرگ سفید نشوند
+      const sorted = Array.from(grid).sort((a, b) => a - b);
+      const floor = Math.max(60, sorted[Math.floor(sorted.length * 0.75)] * 0.6);
+      for (let i = 0; i < grid.length; i++) grid[i] = Math.max(floor, grid[i]);
+
+      // ۲) یکنواخت‌کردن کاغذ (درون‌یابی نرم بین بلوک‌ها)
+      const flat = new Uint8ClampedArray(n);
+      for (let y = 0; y < height; y++) {
+        const fy = Math.max(0, Math.min(rows - 1, y / block - 0.5));
+        const y0 = Math.floor(fy), y1 = Math.min(rows - 1, y0 + 1), wy = fy - y0;
+        for (let x = 0; x < width; x++) {
+          const fx = Math.max(0, Math.min(cols - 1, x / block - 0.5));
+          const x0 = Math.floor(fx), x1 = Math.min(cols - 1, x0 + 1), wx = fx - x0;
+          const top = grid[y0 * cols + x0] * (1 - wx) + grid[y0 * cols + x1] * wx;
+          const bot = grid[y1 * cols + x0] * (1 - wx) + grid[y1 * cols + x1] * wx;
+          flat[y * width + x] = (lum[y * width + x] * 255) / (top * (1 - wy) + bot * wy);
+        }
+      }
+
+      // ۳) نقطه‌ی سیاه بر اساس جوهر همین صفحه
+      hist.fill(0);
+      for (let p = 0; p < n; p += 3) hist[flat[p]]++;
+      let acc = 0, black = 0;
+      while (black < 255 && (acc += hist[black]) < (n / 3) * 0.01) black++;
+      black = Math.max(30, Math.min(130, black));
+      const white = 225;
+      const lut = new Uint8ClampedArray(256);
+      for (let v = 0; v < 256; v++) {
+        const t = Math.max(0, Math.min(1, (v - black) / (white - black)));
+        lut[v] = 255 * Math.pow(t, 1.15);
+      }
+
+      // ۴) تیزکردن ملایم لبه‌ی حروف و نقطه‌ها
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const p = y * width + x;
+          let v = flat[p];
+          if (x > 1 && y > 1 && x < width - 2 && y < height - 2) {
+            const blur = (flat[p - 2] + flat[p + 2] + flat[p - 2 * width] + flat[p + 2 * width]) / 4;
+            const diff = v - blur;
+            if (diff > 6 || diff < -6) v = Math.max(0, Math.min(255, v + diff * 0.6));
+          }
+          const out = lut[Math.round(v)];
+          const i = p * 4;
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          if (Math.max(r, g, b) - Math.min(r, g, b) > 70) {
+            const k = out / Math.max(1, lum[p]); // تصاویر رنگی، رنگی بمانند
+            data[i] = r * k; data[i + 1] = g * k; data[i + 2] = b * k;
+          } else {
+            data[i] = data[i + 1] = data[i + 2] = out;
+          }
+        }
+      }
+    }
+
+    // حالت اسکنر حرفه‌ای: یکنواخت‌سازی نور + حذف نویز + آستانه‌ی تطبیقی نرم
+    function scanBlackWhite(data, width, height) {
+      const original = data.slice(0);
+      enhancePixels(data, width, height); // کاغذ سفید و یکدست
+      const n = width * height;
+      const src = new Uint8ClampedArray(n);
+      for (let p = 0; p < n; p++) {
+        const i = p * 4;
+        src[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      }
+
+      // حذف دانه‌دانه‌ی اسکن (بلور خیلی ملایم)
+      const g = src.slice(0);
+      for (let y = 1; y < height - 1; y++) {
+        for (let x = 1; x < width - 1; x++) {
+          const p = y * width + x;
+          g[p] = (4 * src[p] + 2 * (src[p - 1] + src[p + 1] + src[p - width] + src[p + width]) +
+            src[p - width - 1] + src[p - width + 1] + src[p + width - 1] + src[p + width + 1]) / 16;
+        }
+      }
+
+      // آستانه‌ی Sauvola با پنجره‌ی لغزان
+      const r = Math.max(8, Math.round(width / 60));
+      const colSum = new Float64Array(width), colSq = new Float64Array(width);
+      const addRow = (y, sign) => {
+        for (let x = 0; x < width; x++) {
+          const v = g[y * width + x];
+          colSum[x] += sign * v;
+          colSq[x] += sign * v * v;
+        }
+      };
+      for (let y = 0; y < Math.min(r, height); y++) addRow(y, 1);
+
+      for (let y = 0; y < height; y++) {
+        if (y + r < height) addRow(y + r, 1);
+        if (y - r - 1 >= 0) addRow(y - r - 1, -1);
+        const h = Math.min(height - 1, y + r) - Math.max(0, y - r) + 1;
+        let sum = 0, sq = 0;
+        for (let x = 0; x < Math.min(r, width); x++) { sum += colSum[x]; sq += colSq[x]; }
+        for (let x = 0; x < width; x++) {
+          if (x + r < width) { sum += colSum[x + r]; sq += colSq[x + r]; }
+          if (x - r - 1 >= 0) { sum -= colSum[x - r - 1]; sq -= colSq[x - r - 1]; }
+          const count = h * (Math.min(width - 1, x + r) - Math.max(0, x - r) + 1);
+          const mean = sum / count;
+          const std = Math.sqrt(Math.max(0, sq / count - mean * mean));
+          const t = Math.max(120, Math.min(205, mean * (1 + 0.2 * (std / 128 - 1))));
+          const p = y * width + x;
+          let out = Math.max(0, Math.min(255, 128 + (g[p] - t) * 5)); // لبه‌ی نرم، نه پله‌ای
+          if (mean > 225 && g[p] > 150) out = 255; // پاک‌کردن لکه‌های ریز زمینه
+          const i = p * 4;
+          const cr = original[i], cg = original[i + 1], cb = original[i + 2];
+          // تصاویر و تیترهای رنگی دست‌نخورده از حالت رنگی می‌مانند
+          if (Math.max(cr, cg, cb) - Math.min(cr, cg, cb) > 90) continue;
+          data[i] = data[i + 1] = data[i + 2] = out;
+        }
+      }
+    }
+
+    // حالت مجیک: سفیدکردن کاغذ در هر کانال رنگ + رنگ‌های زنده‌تر
+    function scanMagic(data, width, height) {
+      const channels = [0, 1, 2].map((c) => {
+        const tmp = new Uint8ClampedArray(data.length);
+        for (let i = 0; i < data.length; i += 4) tmp[i] = tmp[i + 1] = tmp[i + 2] = data[i + c];
+        // نرم‌کردن دانه‌های اسکن پیش از تیزکردن
+        const row = width * 4;
+        const raw = tmp.slice(0);
+        for (let i = row + 4; i < data.length - row - 4; i += 4) {
+          tmp[i] = tmp[i + 1] = tmp[i + 2] = (4 * raw[i] + 2 * (raw[i - 4] + raw[i + 4] + raw[i - row] + raw[i + row]) +
+            raw[i - row - 4] + raw[i - row + 4] + raw[i + row - 4] + raw[i + row + 4]) / 16;
+        }
+        enhancePixels(tmp, width, height);
+        const out = new Uint8ClampedArray(width * height);
+        for (let p = 0; p < out.length; p++) out[p] = tmp[p * 4];
+        return out;
+      });
+      const [R, G, B] = channels;
+      for (let p = 0, i = 0; p < R.length; p++, i += 4) {
+        const l = 0.299 * R[p] + 0.587 * G[p] + 0.114 * B[p];
+        // ته‌مانده‌ی دانه‌های روشن زمینه کاملاً سفید می‌شود
+        const boost = l > 190 ? Math.min(1, (l - 190) / 35) : 0;
+        for (let c = 0; c < 3; c++) {
+          const sat = l + (channels[c][p] - l) * 1.35;
+          data[i + c] = sat + (255 - sat) * boost;
+        }
+      }
+    }
+
+    async function renderPdfPage(pageNum) {
+      const doc = pdfDoc;
+      if (!doc || pageNum < 1 || pageNum > totalPages) return;
+      const factor = getRenderFactor();
+      const cacheKey = `${factor.toFixed(2)}_${scanMode}`;
+      if (renderedScaleMap.get(pageNum) === cacheKey) return;
+
+      const pageDiv = pageElements[pageNum - 1];
+      if (!pageDiv) return;
+
+      try {
+        const page = await doc.getPage(pageNum);
+        const viewport = page.getViewport({ scale: 1 });
+        let scale = (basePageWidth / viewport.width) * factor;
+        const pixels = viewport.width * viewport.height * scale * scale;
+        if (pixels > MAX_CANVAS_PIXELS) scale *= Math.sqrt(MAX_CANVAS_PIXELS / pixels);
+        const renderViewport = page.getViewport({ scale });
+
+        // رندر پشت صحنه، تا صفحه‌ی نیمه‌کاره دیده نشود
+        const canvas = document.createElement("canvas");
+        canvas.className = "pdf-canvas";
+        canvas.width = Math.floor(renderViewport.width);
+        canvas.height = Math.floor(renderViewport.height);
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingQuality = "high";
+
+        await page.render({ canvasContext: ctx, viewport: renderViewport }).promise;
+        if (enhanceText) applyAdaptiveEnhancement(ctx, canvas.width, canvas.height);
+        if (doc !== pdfDoc || pageElements[pageNum - 1] !== pageDiv) return;
+
+        const old = pageDiv.querySelector("canvas.pdf-canvas");
+        if (old) old.replaceWith(canvas);
+        else pageDiv.insertBefore(canvas, pageDiv.firstChild);
+
+        const loader = pageDiv.querySelector(".page-loading");
+        const firstTime = !!loader;
+        if (loader) loader.remove();
+
+        renderedScaleMap.set(pageNum, cacheKey);
+        pageDiv.classList.toggle("scanned-doc", enhanceText);
+        if (enhanceText && firstTime) triggerScanAnimation(pageNum);
+      } catch (err) {
+        console.error(`Error rendering page ${pageNum}:`, err);
+      }
+    }
+
+    // Pinch-to-Zoom (Two-finger touch zoom) + Button/Wheel Zoom
+    let pinchStartDist = 0;
+    let pinchStartZoom = 1;
+
+    function getTouchDist(t1, t2) {
+      return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    }
+
+    stage.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2 && pdfDoc) {
+        pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+        pinchStartZoom = currentZoom;
+      }
+    }, { passive: true });
+
+    stage.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 2 && pdfDoc && pinchStartDist > 0) {
+        e.preventDefault();
+        const dist = getTouchDist(e.touches[0], e.touches[1]);
+        const scale = dist / pinchStartDist;
+        applyZoom(pinchStartZoom * scale, false);
+      }
+    }, { passive: false });
+
+    stage.addEventListener("touchend", (e) => {
+      if (e.touches.length < 2 && pinchStartDist > 0) {
+        pinchStartDist = 0;
+        scheduleVisibleRender(currentPageNum);
+      }
+    });
+
+    function applyZoom(newZoom, rerenderNow = true) {
+      currentZoom = Math.max(0.6, Math.min(3.8, Math.round(newZoom * 100) / 100));
+      zoomLabel.textContent = `${Math.round(currentZoom * 100)}%`;
+      bookWrapper.style.transform = `scale(${currentZoom})`;
+      if (rerenderNow && pageFlip) scheduleVisibleRender(currentPageNum);
+    }
+
+    zoomInBtn.addEventListener("click", () => applyZoom(currentZoom + 0.25));
+    zoomOutBtn.addEventListener("click", () => applyZoom(currentZoom - 0.25));
+    resetZoomBtn.addEventListener("click", () => applyZoom(1));
+
+    stage.addEventListener("wheel", (e) => {
+      if (e.ctrlKey && pdfDoc) {
+        e.preventDefault();
+        applyZoom(currentZoom + (e.deltaY < 0 ? 0.15 : -0.15));
+      }
+    }, { passive: false });
+
+    directionBtn.addEventListener("click", () => {
+      isRTL = !isRTL;
+      directionBtn.textContent = isRTL ? "RTL" : "LTR";
+      document.documentElement.dir = isRTL ? "rtl" : "ltr";
+    });
+
+    fullscreenBtn.addEventListener("click", () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (!pageFlip || e.target === pageInput || e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+      if (e.key === "ArrowLeft") isRTL ? pageFlip.flipNext() : pageFlip.flipPrev();
+      else if (e.key === "ArrowRight") isRTL ? pageFlip.flipPrev() : pageFlip.flipNext();
+    });
+
+    // Library Modal Logic
+    async function openLibraryModal() {
+      const books = await refreshLibraryCount();
+      libraryList.innerHTML = "";
+      if (!books.length) {
+        libraryList.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:28px; color:var(--muted);">هنوز کتابی ذخیره نشده است. روی «افزودن کتاب جدید» کلیک کنید.</div>`;
+      } else {
+        books.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).forEach((book) => {
+          const pct = book.totalPages ? Math.round(((book.lastPage || 1) / book.totalPages) * 100) : 0;
+          const card = document.createElement("div");
+          card.className = "book-item";
+          card.innerHTML = `
+            <div class="book-item-title">📘 ${book.name}</div>
+            <div class="book-item-meta">صفحه خوانده‌شده: <b>${book.lastPage || 1}</b> از ${book.totalPages || "?"} (${pct}%)</div>
+            <div class="book-progress-bar"><div class="book-progress-fill" style="width:${pct}%"></div></div>
+            <div class="book-item-actions">
+              <button class="btn btn-primary" style="flex:1; justify-content:center;" data-open="${book.id}">باز کردن</button>
+              <button class="btn" style="color:var(--danger);" data-del="${book.id}">حذف</button>
+            </div>
+          `;
+          card.querySelector(`[data-open="${book.id}"]`).addEventListener("click", async () => {
+            libraryModal.classList.remove("open");
+            await loadBookFromRecord(book);
+          });
+          card.querySelector(`[data-del="${book.id}"]`).addEventListener("click", async () => {
+            await dbDeleteBook(book.id);
+            if (currentBookId === book.id) currentBookId = "";
+            openLibraryModal();
+          });
+          libraryList.appendChild(card);
+        });
+      }
+      libraryModal.classList.add("open");
+    }
+
+    libraryBtn.addEventListener("click", openLibraryModal);
+    dropzoneLibBtn.addEventListener("click", openLibraryModal);
+    closeLibBtn.addEventListener("click", () => libraryModal.classList.remove("open"));
+
+    // Quote Card Creator (Generates a crisp high-res PNG with Book Title, Author & Highlighted Text)
+    // Real In-Browser OCR using Tesseract.js (supports Persian 'fas' + English 'eng' for scanned PDFs)
+    async function runOcrOnRect(pageNum, leftPct, topPct, widthPct, heightPct) {
+      const src = pageElements[pageNum - 1]?.querySelector("canvas.pdf-canvas");
+      if (!src) throw new Error("صفحه هنوز آماده نیست");
+      if (typeof Tesseract === "undefined") throw new Error("موتور OCR بارگذاری نشده؛ اینترنت را بررسی کنید");
+
+      const sx = Math.floor((leftPct / 100) * src.width);
+      const sy = Math.floor((topPct / 100) * src.height);
+      const sw = Math.max(10, Math.min(src.width - sx, Math.floor((widthPct / 100) * src.width)));
+      const sh = Math.max(10, Math.min(src.height - sy, Math.floor((heightPct / 100) * src.height)));
+      const k = Math.max(1, Math.min(3, 1600 / sw)); // بزرگ‌نمایی کادرهای کوچک
+      const pad = 24;
+      const crop = document.createElement("canvas");
+      crop.width = Math.round(sw * k) + pad * 2;
+      crop.height = Math.round(sh * k) + pad * 2;
+      const cctx = crop.getContext("2d");
+      cctx.fillStyle = "#ffffff";
+      cctx.fillRect(0, 0, crop.width, crop.height);
+      cctx.drawImage(src, sx, sy, sw, sh, pad, pad, crop.width - pad * 2, crop.height - pad * 2);
+
+      const result = await Tesseract.recognize(crop, isRTL ? "fas" : "eng", {
+        logger: (m) => {
+          quoteText.placeholder = m.status === "recognizing text"
+            ? `در حال خواندن متن… ${Math.round(m.progress * 100)}%`
+            : "در حال آماده‌سازی خواندن فارسی (بار اول کمی طول می‌کشد)…";
+        },
+      });
+      return (result?.data?.text || "").replace(/[ \t]*\n[ \t]*/g, " ").trim();
+    }
+
+    // Dedicated "My Highlights" Modal (stacked one below another, sorted by page)
+    const highlightsModal = document.getElementById("highlightsModal");
+    const highlightsList = document.getElementById("highlightsList");
+    const highlightsTotalLabel = document.getElementById("highlightsTotalLabel");
+    const closeHighlightsBtn = document.getElementById("closeHighlightsBtn");
+    const closeHighlightsBtn2 = document.getElementById("closeHighlightsBtn2");
+
+    function openHighlightsModal() {
+      highlightsList.innerHTML = "";
+      const pageNums = Object.keys(highlightsData)
+        .map(Number)
+        .filter((p) => Array.isArray(highlightsData[p]) && highlightsData[p].length > 0)
+        .sort((a, b) => a - b);
+
+      let totalCount = 0;
+      pageNums.forEach((p) => { totalCount += highlightsData[p].length; });
+      highlightsTotalLabel.textContent = `مجموع: ${totalCount} هایلایت`;
+
+      highlightsTotalLabel.textContent = `مجموع: ${pageNums.length} صفحه هایلایت‌شده (${totalCount} بخش)`;
+
+      if (totalCount === 0) {
+        highlightsList.innerHTML = `<div style="text-align:center; padding:28px; color:var(--muted);">هنوز هایلایتی برای این کتاب ثبت نکرده‌اید.</div>`;
+      } else {
+        pageNums.forEach((p) => {
+          const items = highlightsData[p] || [];
+          const colors = [...new Set(items.map((it) => it.color))];
+          const swatchesHtml = colors
+            .map((c) => `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${c};border:1px solid rgba(0,0,0,0.2);vertical-align:middle;margin-left:4px;"></span>`)
+            .join("");
+
+          const combinedTexts = items.map((it) => it.text).filter(Boolean).join(" / ");
+          const card = document.createElement("div");
+          card.style.cssText = `
+            background: var(--surface-tint);
+            border: 1px solid var(--border);
+            border-right: 6px solid ${colors[0] || "var(--accent)"};
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+          `;
+          const textPreview = combinedTexts
+            ? `<div style="font-size:13px; color:var(--text); line-height:1.7; margin-top:4px;">${combinedTexts}</div>`
+            : `<div style="font-size:12px; color:var(--muted); margin-top:3px;">${swatchesHtml} ${items.length} بخش هایلایت‌شده در این صفحه</div>`;
+
+          card.innerHTML = `
+            <div style="flex:1;">
+              <div style="font-size:13px; font-weight:bold; color:var(--accent-hover);">هایلایت صفحه ${p}</div>
+              ${textPreview}
+            </div>
+            <div style="display:flex; gap:6px; flex-shrink:0;">
+              <button class="btn btn-primary" data-jump="${p}">رفتن به صفحه</button>
+              <button class="btn" style="color:var(--danger);" data-del-page="${p}">حذف صفحه</button>
+            </div>
+          `;
+          card.querySelector(`[data-jump="${p}"]`).addEventListener("click", () => {
+            highlightsModal.classList.remove("open");
+            goToPage(p);
+          });
+          card.querySelector(`[data-del-page="${p}"]`).addEventListener("click", () => {
+            delete highlightsData[p];
+            renderHighlightsForPage(p);
+            saveCurrentProgress(false);
+            openHighlightsModal();
+          });
+          highlightsList.appendChild(card);
+        });
+      }
+      highlightsModal.classList.add("open");
+    }
+
+    myHighlightsBtn.addEventListener("click", openHighlightsModal);
+    closeHighlightsBtn.addEventListener("click", () => highlightsModal.classList.remove("open"));
+    closeHighlightsBtn2.addEventListener("click", () => highlightsModal.classList.remove("open"));
+
+    const quoteWordCount = document.getElementById("quoteWordCount");
+
+    function countWords(text) {
+      const cleaned = (text || "").trim();
+      if (!cleaned) return 0;
+      return cleaned.split(/\s+/).length;
+    }
+
+    function updateWordCounter() {
+      const wc = countWords(quoteText.value);
+      quoteWordCount.textContent = `${wc} / 500 کلمه`;
+      quoteWordCount.style.color = wc > 500 ? "var(--danger)" : "var(--accent-hover)";
+    }
+
+    let quoteRequest = 0;
+
+    async function extractTextFromRect(pageNum, leftPct, topPct, widthPct, heightPct) {
+      if (!pdfDoc) return;
+      const request = ++quoteRequest;
+      quoteText.value = "";
+      quoteText.placeholder = "در حال خواندن متن…";
+      openQuoteModal("");
+      let extracted = "";
+      let problem = "";
+
+      try {
+        const page = await pdfDoc.getPage(pageNum);
+        const vp = page.getViewport({ scale: 1 });
+        const content = await page.getTextContent();
+        const xMin = (leftPct / 100) * vp.width, xMax = ((leftPct + widthPct) / 100) * vp.width;
+        const yMin = (topPct / 100) * vp.height, yMax = ((topPct + heightPct) / 100) * vp.height;
+        const picked = [];
+        content.items.forEach((item) => {
+          if (!item.str || !item.str.trim()) return;
+          const tx = pdfjsLib.Util.transform(vp.transform, item.transform);
+          const cx = tx[4] + item.width / 2;
+          const cy = tx[5] - (item.height || 10) / 2;
+          if (cx >= xMin && cx <= xMax && cy >= yMin && cy <= yMax) picked.push({ str: item.str, x: tx[4], y: tx[5] });
+        });
+        picked.sort((a, b) => Math.abs(a.y - b.y) > 8 ? a.y - b.y : (isRTL ? b.x - a.x : a.x - b.x));
+        extracted = picked.map((p) => p.str).join(" ").normalize("NFKC").replace(/\s+/g, " ").trim();
+      } catch (err) {
+        console.error(err);
+      }
+
+      // لایه‌ی متنی خالی یا خراب (رایج در PDF فارسی) → خواندن از روی تصویر
+      const persian = (extracted.match(/[\u0621-\u063A\u0641-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06CC]/g) || []).length;
+      if (!extracted || (isRTL && persian < extracted.replace(/\s/g, "").length * 0.6)) {
+        try {
+          extracted = await runOcrOnRect(pageNum, leftPct, topPct, widthPct, heightPct);
+        } catch (err) {
+          console.error(err);
+          extracted = "";
+          problem = err?.message || String(err);
+        }
+      }
+
+      if (request !== quoteRequest) return;
+      // اگر کاربر در این فاصله چیزی تایپ کرده، پاک نشود
+      if (!quoteText.value) quoteText.value = extracted.split(/\s+/).slice(0, 500).join(" ");
+      quoteText.placeholder = extracted
+        ? "متن نقل‌قول…"
+        : `متن خوانده نشد. ${problem} — می‌توانید دستی تایپ کنید.`;
+      updateWordCounter();
+      drawQuoteCanvas();
+    }
+
+    function openQuoteModal(prefillText = "") {
+      quoteBookTitle.value = currentBookName || "";
+      if (prefillText !== "") quoteText.value = prefillText;
+      updateWordCounter();
+      drawQuoteCanvas();
+      quoteModal.classList.add("open");
+    }
+
+    closeQuoteBtn.addEventListener("click", () => quoteModal.classList.remove("open"));
+    refreshQuoteBtn.addEventListener("click", () => { updateWordCounter(); drawQuoteCanvas(); });
+    [quoteBookTitle, quoteAuthor, quoteText].forEach((el) => el.addEventListener("input", () => {
+      updateWordCounter();
+      drawQuoteCanvas();
+    }));
+
+    function wrapText(ctx, text, maxWidth) {
+      const paragraphs = text.split("\n");
+      const lines = [];
+      paragraphs.forEach((para) => {
+        const words = para.split(" ");
+        let line = "";
+        words.forEach((word) => {
+          const testLine = line ? line + " " + word : word;
+          if (ctx.measureText(testLine).width > maxWidth && line) {
+            lines.push(line);
+            line = word;
+          } else {
+            line = testLine;
+          }
+        });
+        if (line) lines.push(line);
+      });
+      return lines;
+    }
+
+    function drawQuoteCanvas() {
+      const ctx = quoteCanvas.getContext("2d");
+      const w = 1080;
+      const pad = 52;
+      const bodyMaxW = w - pad * 2 - 120;
+
+      const bodyText = quoteText.value.trim() || "متن انتخاب‌شده یا هایلایت‌شده خود را اینجا بنویسید یا پیست کنید...";
+      const wc = countWords(bodyText);
+
+      // Dynamically pick font size based on word count so up to 500 words fit comfortably & crisply
+      let fontSize = 30;
+      let lineHeight = 52;
+      if (wc > 280) { fontSize = 20; lineHeight = 35; }
+      else if (wc > 180) { fontSize = 22; lineHeight = 38; }
+      else if (wc > 110) { fontSize = 25; lineHeight = 43; }
+      else if (wc > 60)  { fontSize = 27; lineHeight = 47; }
+
+      ctx.font = `${fontSize}px Tahoma, Vazirmatn, sans-serif`;
+      const lines = wrapText(ctx, bodyText, bodyMaxW);
+
+      const headerHeight = 190;
+      const footerHeight = 76;
+      const neededHeight = pad * 2 + headerHeight + lines.length * lineHeight + footerHeight;
+      const h = Math.max(720, neededHeight);
+
+      if (quoteCanvas.width !== w) quoteCanvas.width = w;
+      if (quoteCanvas.height !== h) quoteCanvas.height = h;
+
+      // Soft sage green editorial card background
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, "#eef5f0");
+      grad.addColorStop(1, "#dcebe1");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Clean white inner frame
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#a9c5b3";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(pad, pad, w - pad * 2, h - pad * 2, 28);
+      ctx.fill();
+      ctx.stroke();
+
+      // Top accent bar
+      ctx.fillStyle = "#3d7a5c";
+      ctx.beginPath();
+      ctx.roundRect(pad + 36, pad + 32, w - (pad + 36) * 2, 6, 3);
+      ctx.fill();
+
+      // Book title & Author at the top
+      ctx.direction = "rtl";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#2f6148";
+      ctx.font = "bold 34px Tahoma, Vazirmatn, sans-serif";
+      const title = quoteBookTitle.value.trim() || "نام کتاب";
+      ctx.fillText(`«${title}»`, w / 2, pad + 92);
+
+      const author = quoteAuthor.value.trim();
+      if (author) {
+        ctx.fillStyle = "#526a5c";
+        ctx.font = "24px Tahoma, Vazirmatn, sans-serif";
+        ctx.fillText(`نویسنده: ${author}`, w / 2, pad + 132);
+      }
+
+      // Quote Body (renders EVERY line completely, up to 500 words!)
+      ctx.fillStyle = "#1e2d24";
+      ctx.font = `${fontSize}px Tahoma, Vazirmatn, sans-serif`;
+      const startY = pad + headerHeight + 24;
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, w / 2, startY + idx * lineHeight);
+      });
+
+      // Page tag footer
+      ctx.fillStyle = "#7a9485";
+      ctx.font = "20px Tahoma, Vazirmatn, sans-serif";
+      ctx.fillText(`صفحه ${currentPageNum}`, w / 2, h - pad - 28);
+    }
+
+    downloadQuoteBtn.addEventListener("click", () => {
+      drawQuoteCanvas();
+      const link = document.createElement("a");
+      link.download = `quote_${(quoteBookTitle.value || "book").replace(/\s+/g, "_")}_p${currentPageNum}.png`;
+      link.href = quoteCanvas.toDataURL("image/png");
+      link.click();
+      showToast("عکس نقل‌قول با کیفیت بالا ذخیره شد.");
+    });
+
+    // Init library count on load
+    refreshLibraryCount();
+  </script>
+</body>
+</html>
